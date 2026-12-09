@@ -1,0 +1,26 @@
+<?php
+
+// Kurage 経費精算（kexpense）の設定（2026-12-10）
+return [
+    // 管理者にする人のメールアドレス（カンマ区切り）。ここに載っている人は、役割に関係なく管理者として扱う（最初の1人を作るため）
+    'admin_emails' => array_values(array_filter(array_map('trim', explode(',', (string) env('KEXPENSE_ADMIN_EMAILS', ''))))),
+
+    // 仕訳の貸方（立て替えた経費を、あとで本人に払う）
+    'credit_account' => (string) env('KEXPENSE_CREDIT_ACCOUNT', '未払金'),
+    'credit_tax_label' => (string) env('KEXPENSE_CREDIT_TAX_LABEL', '対象外'),
+
+    // 領収書のファイル（1つあたりの上限 KB）
+    'receipt_max_kb' => (int) env('KEXPENSE_RECEIPT_MAX_KB', 8192),
+
+    // 公開デモのときだけ true
+    'demo' => (bool) env('KEXPENSE_DEMO', false),
+    'demo_password' => (string) env('KEXPENSE_DEMO_PASSWORD', ''),
+    // デモのログイン（役割ごと）
+    'demo_users' => [
+        'applicant' => 'shinsei@example.com',
+        'approver' => 'shonin@example.com',
+        'accountant' => 'keiri@example.com',
+    ],
+    // デモの説明ページから販売ページ（Kurage App Store）へのリンク
+    'store_url' => (string) env('KEXPENSE_STORE_URL', 'https://kappstore.exbridge.jp/'),
+];

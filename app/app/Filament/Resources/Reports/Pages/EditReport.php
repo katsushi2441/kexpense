@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Filament\Resources\Reports\Pages;
+
+use App\Filament\Resources\Reports\ReportResource;
+use Filament\Actions\DeleteAction;
+use Filament\Resources\Pages\EditRecord;
+
+class EditReport extends EditRecord
+{
+    protected static string $resource = ReportResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [DeleteAction::make()->label('下書きを消す')];
+    }
+
+    protected function afterSave(): void
+    {
+        $this->record->recalc();
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return ReportResource::getUrl('view', ['record' => $this->record]);
+    }
+}
