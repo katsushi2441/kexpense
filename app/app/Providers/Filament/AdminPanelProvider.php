@@ -50,6 +50,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn () => view('filament.brand.login-hero'))
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_END, fn () => view('filament.brand.footer'))
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => view('filament.brand.footer'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => config('kexpense.ocr_url') !== '' ? new HtmlString('<script src="'.e(asset('js/kexpense-ocr.js')).'?v=1"></script>') : '')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

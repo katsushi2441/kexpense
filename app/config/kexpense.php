@@ -12,6 +12,10 @@ return [
     // 領収書のファイル（1つあたりの上限 KB）
     'receipt_max_kb' => (int) env('KEXPENSE_RECEIPT_MAX_KB', 8192),
 
+    // 領収書の読み取り（OCR）。Kurage OCR Work（kocrwork・OSS の PaddleOCR）の URL。空なら読み取りの機能を出さない
+    'ocr_url' => rtrim((string) env('KEXPENSE_OCR_URL', ''), '/'),
+    'ocr_engine' => (string) env('KEXPENSE_OCR_ENGINE', 'paddleocr'),
+
     // 公開デモのときだけ true
     'demo' => (bool) env('KEXPENSE_DEMO', false),
     'demo_password' => (string) env('KEXPENSE_DEMO_PASSWORD', ''),

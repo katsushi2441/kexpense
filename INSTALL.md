@@ -35,6 +35,16 @@ php artisan optimize
 3. 「部署」を作り、「社員」を足して、立場（申請者・承認者・経理・管理者）と部署を決める。部署に責任者を決めると、その人に承認待ちが並ぶ
 4. 仕訳の貸方の科目を変えるときは `.env` の `KEXPENSE_CREDIT_ACCOUNT`（はじめは 未払金）
 
+## 領収書の読み取りを使う（任意）
+
+領収書の写真から日付・金額・支払先・登録番号を入れる機能は、OSS の OCR（PaddleOCR）を動かす Kurage OCR Work とつないで使う。生成AIは使わない。
+
+1. 社内のパソコンかサーバー（Python 3.10 以上・メモリ 4GB 以上が目安）で Kurage OCR Work を動かす: https://github.com/katsushi2441/kocrwork （README の「起動」のとおり。PaddleOCR だけ使うので、生成AIの設定は要らない）
+2. このシステムを置いたサーバーから、その URL（例 `http://ocr.example.co.jp:18348`）に届くようにする
+3. `.env` に `KEXPENSE_OCR_URL=http://ocr.example.co.jp:18348` を書き、`php artisan optimize`
+
+書かなければ、読み取りの機能は画面に出ない。領収書の画像は、読み取りのあいだだけ Kurage OCR Work のサーバーに置かれる（2時間で消える）。
+
 ## 控えを取る
 
 `database/database.sqlite` と `storage/app/private/receipts/`（領収書）の2つを、毎日ほかの場所に写す。

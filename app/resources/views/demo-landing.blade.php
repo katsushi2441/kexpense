@@ -115,6 +115,7 @@ footer{border-top:1px solid var(--line);background:#fff;font-size:13px;color:var
     <h2>できること</h2>
     <div class="grid">
       <div class="card"><h3>スマホで申請する</h3><p>使った日・費目・金額・支払先を入れ、領収書を写真で付けます。交通費は出発・到着・往復を入れます。1つの申請に明細をいくつでも足せます。</p></div>
+      <div class="card"><h3>領収書を読み取って入れる</h3><p>領収書の写真を付けると、OSS の OCR（PaddleOCR）が文字を読み、使った日・金額・支払先・登録番号を空いている欄に入れます。生成AIは使いません。読み違いがあるので、入った値は領収書と見比べて確かめます。</p></div>
       <div class="card"><h3>上司が承認する・差し戻す</h3><p>部署の責任者に承認待ちが並びます。明細と領収書を見て、承認するか、理由を書いて差し戻します。自分の申請を自分で承認することはできません。</p></div>
       <div class="card"><h3>経理が確認して支払う</h3><p>承認された申請を経理が確かめ、支払った日を入れて締めます。申請中のものは申請した人も直せないので、確かめた中身があとから変わりません。</p></div>
       <div class="card"><h3>仕訳の CSV を出す</h3><p>費目ごとに決めた勘定科目と税区分で、明細を仕訳にします。弥生会計に取り込める形の CSV で、同じ申請を二重に出さないよう、出したものに印を付けます。</p></div>
@@ -127,7 +128,7 @@ footer{border-top:1px solid var(--line);background:#fff;font-size:13px;color:var
   <section class="s">
     <h2>デモで試せること</h2>
     <ol class="steps">
-      <li>「申請する人」で入り、「経費を申請する」で明細を入れて保存し、「申請する」を押す</li>
+      <li>「申請する人」で入り、「経費を申請する」で領収書の写真を付ける（日付・金額が入る）。費目を選んで保存し、「申請する」を押す</li>
       <li>「承認する人」で入り、承認待ちの申請を開いて「承認する」か「差し戻す」を押す</li>
       <li>「経理」で入り、確認待ちの申請を開いて「経理の確認を済ませる」「支払い済みにする」を押す</li>
       <li>経理の一覧で「仕訳の CSV を出す」を押し、会計ソフトに取り込む形を確かめる</li>
@@ -138,6 +139,7 @@ footer{border-top:1px solid var(--line);background:#fff;font-size:13px;color:var
   <section class="s">
     <h2>関連するページ</h2>
     <ul>
+      <li><a href="{{ $store }}">Kurage 経費精算の販売ページ（Kurage App Store・ソースコード一式）</a></li>
       <li><a href="https://proto.exbridge.jp/korderdesk/#ref=kexpense-demo">Kurage Order Desk のデモ（見積から出荷まで、いま誰待ちかが分かる受発注システム）</a></li>
       <li><a href="https://proto.exbridge.jp/kbibase/#ref=kexpense-demo">Kurage BI Base のデモ（AIが集計して、確かめた数字だけを共有する BI）</a></li>
     </ul>

@@ -21,6 +21,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -153,10 +154,14 @@ class ReportResource extends Resource
                 TextInput::make('title')->label('件名')->required()->maxLength(120)->columnSpan(2)->placeholder('12月分 交通費・消耗品'),
                 Textarea::make('memo')->label('メモ（承認する人・経理に伝えること）')->rows(2)->columnSpanFull(),
             ]),
-            Section::make('明細')->description('金額は税込で入れます。領収書は写真か PDF を付けます。')->schema([
+            Section::make('明細')->description(fn () => '金額は税込で入れます。領収書は写真か PDF を付けます。'.(config('kexpense.ocr_url') !== '' ? '付けると、日付・金額・支払先・登録番号を読み取って入れます（読み違いがあるので確かめてください）。' : ''))->schema([
                 Repeater::make('items')->hiddenLabel()->relationship()->columns(6)->defaultItems(1)->addActionLabel('明細を足す')
                     ->orderColumn('sort')->reorderable(false)->itemLabel(fn (array $state): ?string => trim(($state['used_on'] ?? '').' '.(isset($state['amount']) && $state['amount'] !== '' ? number_format((int) $state['amount']).'円' : '')) ?: null)
                     ->schema([
+                        FileUpload::make('receipt_path')->label('領収書（写真・PDF）')->disk('local')->directory('receipts')->visibility('private')
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'])
+                            ->maxSize((int) config('kexpense.receipt_max_kb'))->storeFileNamesIn('receipt_name')->downloadable(false)->openable(false)->columnSpanFull(),
+                        View::make('filament.receipt-ocr')->columnSpanFull()->visible(fn () => config('kexpense.ocr_url') !== ''),
                         DatePicker::make('used_on')->label('使った日')->required()->maxDate(now())->default(fn () => now()->toDateString())->columnSpan(2),
                         Select::make('category_id')->label('費目')->options(fn () => self::categoryOptions())->required()->live()->columnSpan(2),
                         TextInput::make('amount')->label('金額（税込）')->numeric()->minValue(1)->required()->suffix('円')->columnSpan(2),
@@ -167,9 +172,6 @@ class ReportResource extends Resource
                         TextInput::make('description')->label('内容・目的')->placeholder('◯◯社 打ち合わせ')->columnSpan(4),
                         TextInput::make('invoice_no')->label('登録番号（適格請求書）')->placeholder('T1234567890123')->maxLength(14)->regex('/^T\d{13}$/')
                             ->validationMessages(['regex' => 'T と数字13桁で入れてください。'])->columnSpan(2),
-                        FileUpload::make('receipt_path')->label('領収書（写真・PDF）')->disk('local')->directory('receipts')->visibility('private')
-                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'])
-                            ->maxSize((int) config('kexpense.receipt_max_kb'))->storeFileNamesIn('receipt_name')->downloadable(false)->openable(false)->columnSpan(4),
                     ]),
             ]),
         ]);
