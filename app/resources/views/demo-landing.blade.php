@@ -91,7 +91,7 @@ footer{border-top:1px solid var(--line);background:#fff;font-size:13px;color:var
   <div class="login">
     <div>
       <h2>デモを触る</h2>
-      <div class="note">架空の会社「くらげ商事」の経費の申請が入っています。人・支払先・金額・登録番号はすべて作りものです。中身は1時間ごとに元に戻ります。3つの立場で入れます（ログイン画面のボタンでも入れます）。</div>
+      <div class="note">架空の会社「くらげ商事」の経費の申請が入っています。人・支払先・金額・登録番号はすべて作りものです。中身は1時間ごとに元に戻ります。3つの立場で入れます。</div>
       <dl>
         <dt>申請する人</dt><dd>{{ $users['applicant'] }}</dd>
         <dt>承認する人</dt><dd>{{ $users['approver'] }}</dd>
