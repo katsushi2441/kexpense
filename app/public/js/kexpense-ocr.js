@@ -105,7 +105,7 @@
   document.addEventListener('alpine:init', function () {
     root.Alpine.data('kxReceiptOcr', function (path, startUrl, jobUrl) {
       return {
-        state: 'idle', msg: '',
+        state: 'idle', msg: '', preview: null,
         init: function () {
           var box = this.$el.parentElement;
           while (box && !box.querySelector('input[type=file], .filepond--root')) box = box.parentElement;
@@ -114,8 +114,15 @@
           box.addEventListener('FilePond:addfile', function (e) {
             var item = e.detail && e.detail.file;
             if (!item || e.detail.error || item.origin !== 1) return;   // 1 = 人がいま選んだファイル（保存済みの表示は読まない）
-            self.read(item.file);
+            self.show(item.file);
+            if (startUrl) self.read(item.file);
           });
+          box.addEventListener('FilePond:removefile', function () { self.show(null); self.state = 'idle'; self.msg = ''; });
+        },
+        /** いま付けた画像を、この明細の中に出し続ける（PDF は出さない） */
+        show: function (file) {
+          if (this.preview) { URL.revokeObjectURL(this.preview); this.preview = null; }
+          if (file && /^image\/(jpeg|png|webp)$/.test(file.type)) this.preview = URL.createObjectURL(file);
         },
         read: function (file) {
           var self = this, w = this.$wire;

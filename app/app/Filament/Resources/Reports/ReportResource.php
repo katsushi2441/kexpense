@@ -160,8 +160,8 @@ class ReportResource extends Resource
                     ->schema([
                         FileUpload::make('receipt_path')->label('領収書（写真・PDF）')->disk('local')->directory('receipts')->visibility('private')
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'])
-                            ->maxSize((int) config('kexpense.receipt_max_kb'))->storeFileNamesIn('receipt_name')->downloadable(false)->openable(false)->columnSpanFull(),
-                        View::make('filament.receipt-ocr')->columnSpanFull()->visible(fn () => config('kexpense.ocr_url') !== ''),
+                            ->maxSize((int) config('kexpense.receipt_max_kb'))->storeFileNamesIn('receipt_name')->downloadable(false)->openable(false)->previewable(false)->columnSpanFull(),
+                        View::make('filament.receipt-ocr')->columnSpanFull(),
                         DatePicker::make('used_on')->label('使った日')->required()->maxDate(now())->default(fn () => now()->toDateString())->columnSpan(2),
                         Select::make('category_id')->label('費目')->options(fn () => self::categoryOptions())->required()->live()->columnSpan(2),
                         TextInput::make('amount')->label('金額（税込）')->numeric()->minValue(1)->required()->suffix('円')->columnSpan(2),
@@ -222,10 +222,12 @@ class ReportResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('status')->label('状態')->badge()->formatStateUsing(fn ($state) => Report::statusLabel($state))->color(fn ($state) => Report::STATUS_COLORS[$state] ?? 'gray'),
-                TextColumn::make('title')->label('件名')->searchable()->wrap()->weight('bold')->description(fn (Report $r) => $r->no),
-                TextColumn::make('user.name')->label('申請した人')->searchable()->description(fn (Report $r) => $r->department?->name),
+                // スマホの幅では、申請した人・申請した日の列をたたみ、件名の下に 番号・申請した人 を出す（件名が1字ずつ折れないように幅も確保する）
+                TextColumn::make('title')->label('件名')->searchable()->wrap()->weight('bold')->extraCellAttributes(['style' => 'min-width:9.5rem'])
+                    ->description(fn (Report $r) => $r->no.'・'.($r->user?->name ?? '')),
+                TextColumn::make('user.name')->label('申請した人')->searchable()->description(fn (Report $r) => $r->department?->name)->visibleFrom('md'),
                 TextColumn::make('total')->label('合計（税込）')->formatStateUsing(fn ($state) => number_format((int) $state).'円')->alignEnd()->sortable(),
-                TextColumn::make('submitted_at')->label('申請した日')->date('m/d')->placeholder('—')->sortable(),
+                TextColumn::make('submitted_at')->label('申請した日')->date('m/d')->placeholder('—')->sortable()->visibleFrom('md'),
                 TextColumn::make('paid_on')->label('支払った日')->date('m/d')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
