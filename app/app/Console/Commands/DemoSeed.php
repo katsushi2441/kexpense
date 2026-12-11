@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * 人・支払先・金額・登録番号はすべて作りもの（メールは example.com）。領収書は「見本」と書いた1枚の画像を使う。
  * 日付は「動かした日」から数えるので、いつ作り直しても同じ形になる。
  *   php artisan kexpense:demo-seed          … 申請が1件も無いときだけ見本を入れる
- *   php artisan kexpense:demo-seed --fresh  … 申請・記録・社員・部署・費目・領収書を消してから入れ直す（デモの初期化）
+ *   php artisan kexpense:demo-seed --fresh  … 申請・記録・AIの操作記録・社員・部署・費目・領収書を消してから入れ直す（デモの初期化）
  */
 class DemoSeed extends Command
 {
@@ -33,6 +33,7 @@ class DemoSeed extends Command
         if ($this->option('fresh')) {
             DB::transaction(function () {
                 ReportEvent::query()->delete();
+                \App\Models\McpLog::query()->delete();
                 ReportItem::query()->delete();
                 Report::query()->delete();
                 Department::query()->update(['manager_id' => null]);

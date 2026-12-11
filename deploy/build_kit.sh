@@ -17,7 +17,12 @@ docker run --rm -u "$(id -u)" -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer -v "$K
   composer install --no-dev --optimize-autoloader --no-interaction --no-progress --quiet --no-scripts
 docker run --rm -u "$(id -u)" -e HOME=/tmp -v "$KIT/app:/app" -w /app composer:2 php artisan package:discover --ansi >/dev/null
 rm -f "$KIT/app/bootstrap/cache/"*.php
-cp "$ROOT/INSTALL.md" "$ROOT/LICENSE" "$KIT/"
+cp "$ROOT/INSTALL.md" "$ROOT/LICENSE" "$KIT/"; mkdir -p "$KIT/mcp"
+# AI の入口の SSH の中継は当社の置き場所を外して入れる（接続先は同じフォルダの kexpense_mcp.env から読む）
+sed -e "s#'/home/kojima/work/aixec/.env'#__DIR__ . '/kexpense_mcp.env'#" -e "s#'/home/users/1/exbridge/bin/php'#'php'#" -e "s#aixec/.env#kexpense_mcp.env#g" \
+  "$ROOT/mcp/kexpense_mcp_ssh.php" > "$KIT/mcp/kexpense_mcp_ssh.php"
+printf '# kexpense_mcp_ssh.php が読む接続先（このファイルは 600 にする）\nHETEML_SSH_HOST=server.example.co.jp\nHETEML_SSH_PORT=22\nHETEML_SSH_USER=user\nHETEML_SSH_PASS=\n' > "$KIT/mcp/kexpense_mcp.env.example"
+! grep -n -E 'kojima|exbridge/bin' "$KIT/mcp/kexpense_mcp_ssh.php"
 OUT="$ROOT/outputs/kexpense-kit-$STAMP.zip"
 rm -f "$OUT"; (cd "$WORK" && zip -qr "$OUT" kexpense)
 rm -rf "$WORK"

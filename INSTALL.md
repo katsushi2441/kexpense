@@ -45,6 +45,19 @@ php artisan optimize
 
 書かなければ、読み取りの機能は画面に出ない。領収書の画像は、読み取りのあいだだけ Kurage OCR Work のサーバーに置かれる（2時間で消える）。
 
+## AI からつなぐ（任意）
+
+MCP に対応した AI（Claude Code など）から、申請を読み・点検し・メモを残し・本人の下書きを作れます。承認・差し戻し・経理の確認・支払いの道具はありません（人が画面で行います）。
+
+- **SSH でつなぐ（勧める）**: AI を動かすパソコンから、このサーバーに SSH で入って `php artisan kexpense:mcp-call` を動かします。Claude Code なら、SSH で入れるようにしたうえで
+  ```sh
+  claude mcp add kexpense -s user -- ssh -p <ポート> <ユーザー>@<サーバー> "cd ~/kexpense_app && php artisan kexpense:mcp-call"
+  ```
+  パスワードで入るサーバーなら、配布物の `mcp/kexpense_mcp_ssh.php`（接続先とパスワードを同じフォルダの kexpense_mcp.env から読む中継）も使えます。
+- **HTTP でつなぐ**: `.env` の `KEXPENSE_MCP_TOKEN` に長い合言葉を書き、`POST <公開する URL>/mcp` に `Authorization: Bearer <合言葉>` で JSON-RPC を送ります。空にしておけば HTTP の入口は閉じたままです。
+
+AI が呼んだ道具は、断られたものも含めて「AIの操作記録」（経理と管理者だけが見られる）に残ります。
+
 ## 控えを取る
 
 `database/database.sqlite` と `storage/app/private/receipts/`（領収書）の2つを、毎日ほかの場所に写す。

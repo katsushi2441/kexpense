@@ -9,7 +9,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 ROLES = {
     'shinsei': ('shinsei@example.com', [('dashboard', '/admin'), ('reports', '/admin/reports'), ('report_create', '/admin/reports/create'), ('report_edit', '/admin/reports/1/edit'), ('report_view', '/admin/reports/2')]),
     'shonin': ('shonin@example.com', [('dashboard', '/admin'), ('reports', '/admin/reports'), ('report_view', '/admin/reports/2')]),
-    'keiri': ('keiri@example.com', [('dashboard', '/admin'), ('reports', '/admin/reports'), ('report_view', '/admin/reports/4'), ('categories', '/admin/categories'), ('departments', '/admin/departments'), ('users', '/admin/users')]),
+    'keiri': ('keiri@example.com', [('dashboard', '/admin'), ('reports', '/admin/reports'), ('report_view', '/admin/reports/4'), ('mcp_logs', '/admin/mcp-logs'), ('categories', '/admin/categories'), ('departments', '/admin/departments'), ('users', '/admin/users')]),
 }
 ng = 0
 with sync_playwright() as p:

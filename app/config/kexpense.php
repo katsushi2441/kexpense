@@ -16,6 +16,9 @@ return [
     'ocr_url' => rtrim((string) env('KEXPENSE_OCR_URL', ''), '/'),
     'ocr_engine' => (string) env('KEXPENSE_OCR_ENGINE', 'paddleocr'),
 
+    // AI の入口（POST /mcp）の合言葉。空なら HTTP の入口は使えない（SSH の入口 php artisan kexpense:mcp-call は使える）
+    'mcp_token' => (string) env('KEXPENSE_MCP_TOKEN', ''),
+
     // 公開デモのときだけ true
     'demo' => (bool) env('KEXPENSE_DEMO', false),
     'demo_password' => (string) env('KEXPENSE_DEMO_PASSWORD', ''),
