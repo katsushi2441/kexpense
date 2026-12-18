@@ -15,6 +15,10 @@
  * プロトコル: MCP stdio（JSON-RPC 2.0・1行1メッセージ）。
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+// Claude Code は標準入力をソケットでつなぐので、PHP の default_socket_timeout（60秒）で fgets が切れて
+// 中継が60秒ごとに終わっていた（2026-12-19 kplaybook で実測）。待ち時間の上限を外す。
+ini_set('default_socket_timeout', '-1');
+stream_set_timeout(STDIN, 86400 * 365);
 
 $envFile = getenv('KEXPENSE_ENV_FILE') ?: '/home/kojima/work/aixec/.env';
 $env = [];
