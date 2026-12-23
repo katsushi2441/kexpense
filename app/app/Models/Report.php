@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  *   申請中・承認済みからは「差し戻し」。差し戻された申請は、本人が直して申請し直す。申請中は本人が取り下げられる。
  * 状態を変えると、だれが・いつ・何をしたかが記録（report_events）に1行残る。
  * 中身（明細・領収書）を直せるのは、下書きと差し戻しのあいだだけ。
+ * 出張の精算（trip_id あり・2026-12-23）も同じ流れ。仮払いを渡していれば、合計との差額を
+ * 「追加で払う」（合計が多い）か「返金を受ける」（仮払いが多い）で終える。旅費規程と違うところは policyNotes() で知らせる（止めはしない）。
  */
 class Report extends Model
 {
@@ -56,11 +58,72 @@ class Report extends Model
 
     public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approver_id'); }
 
+    public function trip(): BelongsTo { return $this->belongsTo(Trip::class); }
+
     public function items(): HasMany { return $this->hasMany(ReportItem::class)->orderBy('used_on')->orderBy('id'); }
 
     public function events(): HasMany { return $this->hasMany(ReportEvent::class)->orderByDesc('at')->orderByDesc('id'); }
 
     public static function statusLabel(?string $s): string { return self::STATUSES[$s] ?? (string) $s; }
+
+    /** 出張の精算なら、渡した仮払いの額（それ以外・まだ渡していなければ 0） */
+    public function advance(): int
+    {
+        return $this->trip_id ? (int) ($this->trip?->advancePaid() ?? 0) : 0;
+    }
+
+    /** 差額（合計 − 仮払い）。プラスは追加で払う額、マイナスは返金を受ける額 */
+    public function balance(): int
+    {
+        return (int) $this->total - $this->advance();
+    }
+
+    /** 差額の言い方（出張の精算で仮払いがあるときだけ） */
+    public function balanceLabel(): ?string
+    {
+        if (! $this->trip_id || $this->advance() === 0) {
+            return null;
+        }
+        $b = $this->balance();
+        return $b > 0 ? '追加で払う '.number_format($b).'円' : ($b < 0 ? '返金を受ける '.number_format(-$b).'円' : '差額なし（0円）');
+    }
+
+    /**
+     * 出張の精算で、旅費規程と違うところ（知らせるだけ・申請は止めない）。
+     * - 日当の行の合計が、日数 × 規程の日当と違う
+     * - 宿泊の行の合計が、泊数 × 規程の1泊の上限を超えている
+     * - 規程の行が無い、日当・宿泊の費目が無い
+     */
+    public function policyNotes(): array
+    {
+        $t = $this->trip;
+        if (! $t) {
+            return [];
+        }
+        $n = [];
+        $rate = $t->rate();
+        $items = $this->items()->with('category')->get();
+        if (! $rate) {
+            $n[] = '旅費規程に、'.$this->user?->name.'さん（役職: '.($this->user?->grade ?: '未設定').'）に当てはまる行がありません。日当・宿泊の上限を確かめられません。';
+            return $n;
+        }
+        $perDiem = (int) $items->filter(fn ($i) => $i->category?->trip_kind === 'per_diem')->sum('amount');
+        if ($rate->per_diem > 0 && $perDiem !== $t->perDiemTotal()) {
+            $n[] = '日当の合計 '.number_format($perDiem).'円が、規程（'.$t->days().'日 × '.number_format($rate->per_diem).'円 = '.number_format($t->perDiemTotal()).'円）と違います。';
+        }
+        if ($rate->per_diem === 0 && $perDiem > 0) {
+            $n[] = '旅費規程（'.$rate->label().'）では日当を出さないことになっていますが、日当の行が '.number_format($perDiem).'円あります。';
+        }
+        $lodging = (int) $items->filter(fn ($i) => $i->category?->trip_kind === 'lodging')->sum('amount');
+        $limit = $t->lodgingLimitTotal();
+        if ($limit !== null && $lodging > $limit) {
+            $n[] = '宿泊の合計 '.number_format($lodging).'円が、規程の上限（'.$t->nights.'泊 × '.number_format($rate->lodging_limit).'円 = '.number_format($limit).'円）を '.number_format($lodging - $limit).'円超えています。';
+        }
+        if ($t->nights === 0 && $lodging > 0) {
+            $n[] = '出張の申請は日帰り（0泊）ですが、宿泊の行が '.number_format($lodging).'円あります。';
+        }
+        return $n;
+    }
 
     public function recalc(): void
     {
@@ -111,6 +174,16 @@ class Report extends Model
     public function canCheck(User $u): bool { return $this->status === 'approved' && $u->isAccounting() && $u->id !== $this->user_id; }
 
     public function canPay(User $u): bool { return $this->status === 'checked' && $u->isAccounting(); }
+
+    /** 支払い済みにするボタンの名前（出張の精算で仮払いがあれば、差額の向きで変わる） */
+    public function payLabel(): string
+    {
+        if (! $this->trip_id || $this->advance() === 0) {
+            return '支払い済みにする';
+        }
+        $b = $this->balance();
+        return $b > 0 ? '差額を払った' : ($b < 0 ? '返金を受けた' : '精算済みにする（差額なし）');
+    }
 
     public function canReject(User $u): bool
     {
@@ -199,7 +272,14 @@ class Report extends Model
     public function pay(User $by, string $paidOn): void
     {
         $this->deny($this->canPay($by), '支払い済みに');
-        $this->move('paid', '支払い済みにした（支払日 '.$paidOn.'）', $by, ['paid_on' => $paidOn]);
+        $b = $this->balance();
+        $what = ! $this->trip_id || $this->advance() === 0 ? '支払い済みにした（支払日 '.$paidOn.'）'
+            : ($b > 0 ? '仮払いとの差額 '.number_format($b).'円を払った（支払日 '.$paidOn.'）'
+            : ($b < 0 ? '仮払いの残り '.number_format(-$b).'円の返金を受けた（受け取った日 '.$paidOn.'）' : '仮払いと同じ額で精算した（差額なし・'.$paidOn.'）'));
+        DB::transaction(function () use ($what, $by, $paidOn) {
+            $this->move('paid', $what, $by, ['paid_on' => $paidOn]);
+            $this->trip?->addEvent('settle', '精算 '.$this->no.': '.$what, $by);
+        });
     }
 
     public function reject(User $by, string $reason): void

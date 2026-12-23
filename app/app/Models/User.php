@@ -12,7 +12,7 @@ use Filament\Panel;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'department_id', 'employee_code', 'active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'department_id', 'employee_code', 'active', 'grade'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {

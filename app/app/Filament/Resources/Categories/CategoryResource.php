@@ -48,6 +48,8 @@ class CategoryResource extends Resource
             TextInput::make('tax_label')->label('税区分（会計ソフトでの名前）')->required()->default('課対仕入込10%')
                 ->helperText('お使いの会計ソフトの税区分の名前をそのまま入れます。'),
             Select::make('tax_rate')->label('消費税率')->options([10 => '10%', 8 => '8%（軽減）', 0 => 'かからない'])->default(10)->required(),
+            Select::make('trip_kind')->label('出張の日当・宿泊')->options(ExpenseCategory::TRIP_KINDS)->placeholder('どちらでもない')
+                ->helperText('日当は精算の下書きに旅費規程の額で入り、宿泊は規程の上限と比べます。'),
             Toggle::make('is_transport')->label('交通費（出発・到着を入れる）'),
             Toggle::make('need_receipt')->label('領収書が要る')->default(true),
             Toggle::make('active')->label('使う')->default(true),
@@ -62,6 +64,7 @@ class CategoryResource extends Resource
                 TextColumn::make('name')->label('費目')->weight('bold')->searchable(),
                 TextColumn::make('account_name')->label('勘定科目'),
                 TextColumn::make('tax_label')->label('税区分'),
+                TextColumn::make('trip_kind')->label('出張')->formatStateUsing(fn ($state) => ExpenseCategory::TRIP_KINDS[$state] ?? '')->placeholder('—'),
                 IconColumn::make('is_transport')->label('交通費')->boolean(),
                 IconColumn::make('need_receipt')->label('領収書')->boolean(),
                 IconColumn::make('active')->label('使う')->boolean(),

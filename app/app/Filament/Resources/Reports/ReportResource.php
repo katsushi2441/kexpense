@@ -110,7 +110,10 @@ class ReportResource extends Resource
         return [
             Action::make('submit')->label('申請する')->icon('heroicon-o-paper-airplane')->color('primary')
                 ->visible(fn (Report $record) => $record->canSubmit($u()))
-                ->requiresConfirmation()->modalHeading('この内容で申請しますか')->modalDescription('申請すると、承認されるか差し戻されるまで中身を直せません。')
+                ->requiresConfirmation()->modalHeading('この内容で申請しますか')
+                ->modalDescription(fn (Report $record) => new HtmlString(($n = $record->policyNotes())
+                    ? '<span style="color:#b45309;font-weight:700">旅費規程と違うところがあります（申請はできます。承認する人にもこの知らせが見えます）</span><br>'.implode('<br>', array_map('e', $n)).'<br><br>申請すると、承認されるか差し戻されるまで中身を直せません。'
+                    : '申請すると、承認されるか差し戻されるまで中身を直せません。'))
                 ->action(fn (Report $record) => self::run(fn () => $record->submit($u()), '申請しました')),
             Action::make('withdraw')->label('取り下げる')->icon('heroicon-o-arrow-uturn-left')->color('gray')
                 ->visible(fn (Report $record) => $record->canWithdraw($u()))
@@ -124,9 +127,10 @@ class ReportResource extends Resource
                 ->visible(fn (Report $record) => $record->canCheck($u()))
                 ->schema([Textarea::make('comment')->label('ひとこと（任意）')->rows(2)])
                 ->action(fn (Report $record, array $data) => self::run(fn () => $record->check($u(), (string) ($data['comment'] ?? '')), '確認済みにしました')),
-            Action::make('pay')->label('支払い済みにする')->icon('heroicon-o-banknotes')->color('success')
+            Action::make('pay')->label(fn (?Report $record) => $record?->payLabel() ?? '支払い済みにする')->icon('heroicon-o-banknotes')->color('success')
                 ->visible(fn (Report $record) => $record->canPay($u()))
-                ->schema([DatePicker::make('paid_on')->label('支払った日')->default(fn () => now()->toDateString())->required()->maxDate(now())])
+                ->modalDescription(fn (Report $record) => $record->balanceLabel() ? '出張の仮払い '.number_format($record->advance()).'円との差額: '.$record->balanceLabel() : null)
+                ->schema([DatePicker::make('paid_on')->label(fn (?Report $record) => $record && $record->trip_id && $record->balance() < 0 ? '返金を受け取った日' : '支払った日')->default(fn () => now()->toDateString())->required()->maxDate(now())])
                 ->action(fn (Report $record, array $data) => self::run(fn () => $record->pay($u(), (string) $data['paid_on']), '支払い済みにしました')),
             Action::make('reject')->label('差し戻す')->icon('heroicon-o-arrow-uturn-down')->color('danger')
                 ->visible(fn (Report $record) => $record->canReject($u()))
@@ -211,6 +215,14 @@ class ReportResource extends Resource
             TextEntry::make('submitted_at')->label('申請した日')->dateTime('Y-m-d H:i')->placeholder('—'),
             TextEntry::make('approver.name')->label('承認する人')->placeholder('承認者の役割の人'),
             TextEntry::make('paid_on')->label('支払った日')->date('Y-m-d')->placeholder('—'),
+            TextEntry::make('trip_view')->label('出張')->columnSpan(2)->visible(fn (Report $r) => (bool) $r->trip_id)
+                ->state(fn (Report $r) => $r->trip ? new HtmlString('<a href="'.e(\App\Filament\Resources\Trips\TripResource::getUrl('view', ['record' => $r->trip])).'" style="color:#0a9a8f;text-decoration:underline">'.e($r->trip->no).'</a> '
+                    .e($r->trip->destination).'（'.$r->trip->depart_on?->format('Y-m-d').'〜'.$r->trip->return_on?->format('Y-m-d').'・'.$r->trip->days().'日・'.$r->trip->nights.'泊）') : '—'),
+            TextEntry::make('advance_view')->label('仮払い・差額')->columnSpan(2)->visible(fn (Report $r) => (bool) $r->trip_id)
+                ->state(fn (Report $r) => $r->advance() > 0 ? '仮払い '.number_format($r->advance()).'円 → '.$r->balanceLabel()
+                    : ($r->trip && $r->trip->advance_amount > 0 ? '仮払い '.number_format($r->trip->advance_amount).'円はまだ渡していません' : '仮払いなし（合計を払う）'))->weight('bold'),
+            TextEntry::make('policy_view')->label('旅費規程と違うところ（知らせ）')->columnSpanFull()->color('warning')->visible(fn (Report $r) => (bool) $r->trip_id)
+                ->state(fn (Report $r) => ($n = $r->policyNotes()) ? new HtmlString(implode('<br>', array_map('e', $n))) : '規程どおりです（日当・宿泊の上限）')->color(fn (Report $r) => $r->policyNotes() ? 'danger' : 'success'),
             TextEntry::make('reject_reason')->label('差し戻しの理由')->color('danger')->columnSpanFull()->visible(fn (Report $r) => $r->status === 'rejected'),
             TextEntry::make('items_view')->label('明細')->columnSpanFull()->state(fn (Report $r) => self::itemsHtml($r)),
             TextEntry::make('memo')->label('メモ')->placeholder('—')->columnSpanFull(),

@@ -9,6 +9,10 @@ return [
     'credit_account' => (string) env('KEXPENSE_CREDIT_ACCOUNT', '未払金'),
     'credit_tax_label' => (string) env('KEXPENSE_CREDIT_TAX_LABEL', '対象外'),
 
+    // 出張の仮払い（2026-12-23）: 渡したときは 借方 仮払金／貸方 普通預金、精算では 借方 未払金／貸方 仮払金
+    'advance_account' => (string) env('KEXPENSE_ADVANCE_ACCOUNT', '仮払金'),
+    'advance_pay_account' => (string) env('KEXPENSE_ADVANCE_PAY_ACCOUNT', '普通預金'),
+
     // 領収書のファイル（1つあたりの上限 KB）
     'receipt_max_kb' => (int) env('KEXPENSE_RECEIPT_MAX_KB', 8192),
 

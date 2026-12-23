@@ -55,6 +55,8 @@ class UserResource extends Resource
             Select::make('role')->label('役割')->options(User::ROLES)->default('applicant')->required()
                 ->helperText('申請者: 自分の経費を申請／承認者: 部下の申請を承認／経理: 確認・支払い・仕訳／管理者: 設定も'),
             Select::make('department_id')->label('部署')->relationship('department', 'name')->searchable()->preload(),
+            TextInput::make('grade')->label('役職（旅費規程）')->maxLength(40)->datalist(fn () => \App\Models\TravelRate::where('grade', '!=', '')->orderBy('sort')->pluck('grade')->all())
+                ->helperText('旅費規程の行と同じ名前にすると、その行の日当・宿泊の上限が当てはまります。'),
             Toggle::make('active')->label('使う（外すとログインできません）')->default(true)->inline(false),
             TextInput::make('password')->label('パスワード')->password()->revealable()->minLength(10)
                 ->required(fn (string $operation) => $operation === 'create')
@@ -70,6 +72,7 @@ class UserResource extends Resource
                 TextColumn::make('employee_code')->label('社員番号')->placeholder('—'),
                 TextColumn::make('name')->label('名前')->weight('bold')->searchable()->description(fn (User $r) => $r->email),
                 TextColumn::make('department.name')->label('部署')->placeholder('—'),
+                TextColumn::make('grade')->label('役職')->placeholder('—'),
                 TextColumn::make('role')->label('役割')->badge()->formatStateUsing(fn ($state, User $r) => $r->roleLabel()),
                 IconColumn::make('active')->label('使う')->boolean(),
             ])

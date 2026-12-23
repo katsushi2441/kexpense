@@ -6,6 +6,8 @@ use App\Models\Department;
 use App\Models\ExpenseCategory;
 use App\Models\Report;
 use App\Models\ReportItem;
+use App\Models\TravelRate;
+use App\Models\Trip;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,8 @@ use RuntimeException;
  *  - 点検する: 申請する前に足りないもの・同じ明細が別の申請にも無いか・領収書の差し替え
  *  - メモを残す: 申請の記録に「AIのメモ」を1行（状態は変わらない）
  *  - 下書きを作る: 本人の申請の下書き（領収書を付けて申請するのは本人）
- * 承認・差し戻し・経理の確認・支払い・仕訳の CSV は、人が画面で行う。AI の道具は無い。
+ * 出張（2026-12-23）: 出張の申請と旅費規程を読む・精算の申請を規程と比べて点検する・本人の出張の申請の下書きを作る。
+ * 承認・差し戻し・経理の確認・支払い・仮払いを渡す・仕訳の CSV は、人が画面で行う。AI の道具は無い。
  */
 class Tools
 {
@@ -57,6 +60,19 @@ class Tools
                         'from_place' => $str('交通費: 出発'), 'to_place' => $str('交通費: 到着'), 'round_trip' => ['type' => 'boolean', 'description' => '交通費: 往復'],
                     ], 'required' => ['used_on', 'category', 'amount']]],
                 ], ['user', 'title', 'items', 'reason'])],
+            ['name' => 'expense_travel_rates', 'description' => '旅費規程（役職ごとの日当（1日あたり）と宿泊の上限（1泊あたり））。社員の役職と同じ名前の行が当てはまり、無ければ役職が空の行。',
+                'inputSchema' => $o()],
+            ['name' => 'expense_trips', 'description' => '出張の申請の一覧（新しい順）。状態: '.implode('・', array_map(fn ($k, $v) => "$k=$v", array_keys(Trip::STATUSES), Trip::STATUSES)).'。承認のあとは、仮払い・精算の進み具合も返す。',
+                'inputSchema' => $o(['status' => $str('状態（カンマ区切り）'), 'user' => $str('申請した人（メール・名前の一部・番号）'), 'q' => $str('行き先・出張番号の一部'), 'limit' => $int('最大件数（既定 50）')])],
+            ['name' => 'expense_trip', 'description' => '1件の出張の申請の中身（日程・泊数・当てはまる旅費規程・日当の見込み・宿泊の上限・仮払い・精算の申請と差額・記録）。',
+                'inputSchema' => $o(['trip' => $str('出張番号（TR-2026-0001）か id')], ['trip'])],
+            ['name' => 'expense_trip_draft', 'description' => '本人の出張の申請の下書きを作る（申請はしない）。本人が画面で中身を確かめて申請する。行き先・日程・仮払いの額は、メールや予定表など資料にあるものだけ。',
+                'inputSchema' => $o([
+                    'user' => $str('だれの出張か（メール・社員番号・番号）'), 'destination' => $str('行き先'), 'purpose' => $str('目的'),
+                    'depart_on' => $str('出発する日 YYYY-MM-DD'), 'return_on' => $str('帰る日 YYYY-MM-DD'), 'nights' => $int('泊数'),
+                    'transport_plan' => $str('行き方（任意）'), 'advance_amount' => $int('仮払いの希望額（円・無ければ 0）'),
+                    'reason' => $str('何を見て作ったか（メール・予定表 など）'), 'memo' => $str('メモ（任意）'),
+                ], ['user', 'destination', 'purpose', 'depart_on', 'return_on', 'nights', 'reason'])],
         ];
     }
 
@@ -73,7 +89,11 @@ class Tools
             'expense_check' => self::check($a),
             'expense_note' => self::note($a, $client),
             'expense_draft' => self::draft($a, $client),
-            default => throw new RuntimeException("「{$name}」という道具はありません。承認・差し戻し・経理の確認・支払いは人が画面で行います。"),
+            'expense_travel_rates' => self::travelRates(),
+            'expense_trips' => self::trips($a),
+            'expense_trip' => self::trip($a),
+            'expense_trip_draft' => self::tripDraft($a, $client),
+            default => throw new RuntimeException("「{$name}」という道具はありません。承認・差し戻し・経理の確認・支払い・仮払いを渡すことは人が画面で行います。"),
         };
     }
 
@@ -133,6 +153,9 @@ class Tools
             'checked' => $r->checked_by ? ['by' => $names[$r->checked_by] ?? null, 'at' => $r->checked_at?->format('Y-m-d H:i')] : null,
             'paid_on' => $r->paid_on?->format('Y-m-d'),
             'journal_exported_at' => $r->journal_exported_at?->format('Y-m-d H:i'),
+            'trip' => $r->trip ? ['no' => $r->trip->no, 'destination' => $r->trip->destination, 'depart_on' => $r->trip->depart_on?->format('Y-m-d'),
+                'return_on' => $r->trip->return_on?->format('Y-m-d'), 'days' => $r->trip->days(), 'nights' => $r->trip->nights,
+                'advance_paid' => $r->advance(), 'balance' => $r->balance(), 'balance_label' => $r->balanceLabel(), 'policy_notes' => $r->policyNotes()] : null,
             'items' => $r->items->map(fn (ReportItem $i) => self::item($i))->all(),
             'events' => $r->events->map(fn ($e) => ['at' => $e->at?->format('Y-m-d H:i'), 'summary' => $e->summary, 'body' => $e->body, 'by' => $e->by])->all(),
             'next' => self::next($r),
@@ -149,6 +172,12 @@ class Tools
             $out[] = ['status' => Report::statusLabel($s), 'count' => $rows->count(), 'total' => (int) $rows->sum('total'),
                 'reports' => $rows->map(fn (Report $r) => self::brief($r) + ['waiting_days' => $r->{$since} ? (int) $r->{$since}->diffInDays($now) : null])->all()];
         }
+        $ts = Trip::with('user')->where('status', 'submitted')->orderBy('submitted_at')->get();
+        $out[] = ['status' => '出張の申請（承認待ち）', 'count' => $ts->count(),
+            'trips' => $ts->map(fn (Trip $t) => self::tripBrief($t) + ['waiting_days' => $t->submitted_at ? (int) $t->submitted_at->diffInDays($now) : null])->all()];
+        $ta = Trip::with('user')->where('status', 'approved')->where('advance_amount', '>', 0)->whereNull('advance_paid_on')->orderBy('approved_at')->get();
+        $out[] = ['status' => '出張の仮払い（経理が渡す番）', 'count' => $ta->count(), 'total' => (int) $ta->sum('advance_amount'),
+            'trips' => $ta->map(fn (Trip $t) => self::tripBrief($t) + ['waiting_days' => $t->approved_at ? (int) $t->approved_at->diffInDays($now) : null])->all()];
         return [['queue' => $out, 'note' => '待っている日数は、その状態になってからの日数（差し戻しは差し戻されてから）。'], '誰待ち'];
     }
 
@@ -207,6 +236,12 @@ class Tools
             if ($i->category?->is_transport && $i->round_trip && $i->from_place && $i->from_place === $i->to_place) {
                 $findings[] = ['kind' => '確かめてほしい', 'detail' => $row.': 交通費の出発と到着が同じです。'];
             }
+        }
+        foreach ($r->policyNotes() as $p) {
+            $findings[] = ['kind' => '旅費規程と違う（確かめてほしい）', 'detail' => $p];
+        }
+        if ($r->trip && $r->trip->status !== 'approved') {
+            $findings[] = ['kind' => '確かめてほしい', 'detail' => '出張 '.$r->trip->no.' がまだ承認されていません（'.Trip::statusLabel($r->trip->status).'）。'];
         }
         $out = ['report' => $r->no, 'status' => Report::statusLabel($r->status), 'findings' => $findings,
             'ok' => ! $findings,
@@ -297,13 +332,134 @@ class Tools
             'note' => '本人が画面で中身を確かめ、領収書を付けて申請します。before_submit は申請する前に足りないもの。'], $r->no.' 下書き '.number_format($r->total).'円'];
     }
 
+    // ---------------------------------------------------------------- 出張（2026-12-23）
+
+    private static function travelRates(): array
+    {
+        $rows = TravelRate::orderBy('sort')->orderBy('id')->get()->map(fn (TravelRate $t) => [
+            'grade' => $t->grade !== '' ? $t->grade : '（だれにでも当てはまる行）', 'per_diem' => (int) $t->per_diem,
+            'lodging_limit' => (int) $t->lodging_limit ?: null, 'note' => $t->note])->all();
+        return [['travel_rates' => $rows, 'note' => '金額は会社の旅費規程。lodging_limit が null は上限を見ない。'], count($rows).'行'];
+    }
+
+    private static function trips(array $a): array
+    {
+        $limit = max(1, min((int) ($a['limit'] ?? 50), 200));
+        $st = array_filter(array_map('trim', explode(',', (string) ($a['status'] ?? ''))));
+        foreach ($st as $s) {
+            if (! isset(Trip::STATUSES[$s])) {
+                throw new RuntimeException("状態「{$s}」はありません。使えるのは ".implode('・', array_keys(Trip::STATUSES)).'。');
+            }
+        }
+        $q = Trip::with(['user', 'report'])
+            ->when($st, fn ($w) => $w->whereIn('status', $st))
+            ->when(($a['user'] ?? '') !== '', fn ($w) => $w->whereIn('user_id', self::findUsers((string) $a['user'])->pluck('id')))
+            ->when(($a['q'] ?? '') !== '', fn ($w) => $w->where(fn ($x) => $x->where('destination', 'like', '%'.$a['q'].'%')->orWhere('no', 'like', '%'.$a['q'].'%')));
+        $count = (clone $q)->count();
+        $rows = $q->orderByDesc('id')->limit($limit)->get()->map(fn (Trip $t) => self::tripBrief($t))->all();
+        return [['count' => $count, 'shown' => count($rows), 'trips' => $rows], "{$count}件"];
+    }
+
+    private static function trip(array $a): array
+    {
+        $t = self::findTrip($a);
+        $t->load(['user', 'department', 'approver', 'report', 'events']);
+        $rate = $t->rate();
+        $r = $t->report;
+        $out = self::tripBrief($t) + [
+            'purpose' => $t->purpose, 'transport_plan' => $t->transport_plan, 'estimate' => $t->estimate, 'memo' => $t->memo, 'reject_reason' => $t->reject_reason,
+            'approver' => $t->approver?->name ?? ($t->status === 'submitted' ? '承認者の役割の人か管理者' : null),
+            'travel_rate' => $rate ? ['grade' => $rate->label(), 'per_diem' => (int) $rate->per_diem, 'lodging_limit' => (int) $rate->lodging_limit ?: null] : null,
+            'per_diem_total' => $t->perDiemTotal(), 'lodging_limit_total' => $t->lodgingLimitTotal(),
+            'advance' => ['amount' => (int) $t->advance_amount, 'paid_on' => $t->advance_paid_on?->format('Y-m-d')],
+            'settlement' => $r ? ['report' => $r->no, 'status' => Report::statusLabel($r->status), 'total' => (int) $r->total, 'advance_paid' => $r->advance(),
+                'balance' => $r->balance(), 'balance_label' => $r->balanceLabel(), 'policy_notes' => $r->policyNotes(), 'url' => self::url($r)] : null,
+            'events' => $t->events->map(fn ($e) => ['at' => $e->at?->format('Y-m-d H:i'), 'summary' => $e->summary, 'body' => $e->body, 'by' => $e->by])->all(),
+            'next' => match (true) {
+                $t->status === 'draft' => '本人が中身を確かめて申請する',
+                $t->status === 'submitted' => ($t->approver?->name ?? '承認者の役割の人か管理者').'が承認か差し戻し',
+                $t->status === 'rejected' => '本人が直して申請し直す',
+                $t->advance_amount > 0 && ! $t->advance_paid_on && ! $r => '経理が仮払いを渡す（本人は帰ってから精算）',
+                ! $r => '本人が帰ってから「出張を精算する」で精算の申請を作る',
+                default => '精算の申請 '.$r->no.' を進める（'.Report::statusLabel($r->status).'）',
+            },
+        ];
+        return [$out, $t->no];
+    }
+
+    private static function tripDraft(array $a, string $client): array
+    {
+        $users = self::findUsers((string) ($a['user'] ?? ''), exact: true);
+        if ($users->count() !== 1) {
+            throw new RuntimeException('user に当たる社員が'.($users->isEmpty() ? 'いません' : $users->count().'人います').'。メールか社員番号で1人に決めてください（expense_users で確かめる）。');
+        }
+        $user = $users->first();
+        $errors = [];
+        foreach (['destination' => '行き先', 'purpose' => '目的', 'reason' => '何を見て作ったか'] as $k => $label) {
+            if (trim((string) ($a[$k] ?? '')) === '') {
+                $errors[] = "{$k}（{$label}）が要ります";
+            }
+        }
+        $d = $r = null;
+        try {
+            $d = Carbon::createFromFormat('Y-m-d', (string) ($a['depart_on'] ?? ''))->startOfDay();
+            $r = Carbon::createFromFormat('Y-m-d', (string) ($a['return_on'] ?? ''))->startOfDay();
+        } catch (\Throwable) {
+            $errors[] = 'depart_on・return_on は YYYY-MM-DD';
+        }
+        $nights = filter_var($a['nights'] ?? null, FILTER_VALIDATE_INT);
+        if ($nights === false || $nights < 0) {
+            $errors[] = 'nights は0以上の整数';
+        }
+        $adv = filter_var($a['advance_amount'] ?? 0, FILTER_VALIDATE_INT);
+        if ($adv === false || $adv < 0) {
+            $errors[] = 'advance_amount は0以上の整数（円）';
+        }
+        if ($errors) {
+            throw new RuntimeException("下書きを作れません:\n".implode("\n", $errors));
+        }
+        $t = DB::transaction(function () use ($user, $a, $d, $r, $nights, $adv, $client) {
+            $t = Trip::create(['user_id' => $user->id, 'department_id' => $user->department_id, 'destination' => mb_substr(trim((string) $a['destination']), 0, 120),
+                'purpose' => mb_substr(trim((string) $a['purpose']), 0, 250), 'depart_on' => $d->toDateString(), 'return_on' => $r->toDateString(), 'nights' => (int) $nights,
+                'transport_plan' => self::s($a['transport_plan'] ?? null), 'advance_amount' => (int) $adv, 'memo' => self::s($a['memo'] ?? null), 'status' => 'draft']);
+            $t->addEvent('note', 'AIが下書きを作った（申請はまだ）', null, ['by' => 'AI（'.$client.'）', 'body' => trim((string) $a['reason'])]);
+            return $t->fresh();
+        });
+        return [['trip' => $t->no, 'owner' => $user->name, 'status' => '下書き（まだ申請していません）', 'url' => self::tripUrl($t),
+            'per_diem_total' => $t->perDiemTotal(), 'lodging_limit_total' => $t->lodgingLimitTotal(), 'before_submit' => $t->problems(),
+            'note' => '本人が画面で中身を確かめて申請します。before_submit は申請する前に足りないもの。'], $t->no.' 出張の下書き'];
+    }
+
+    private static function tripBrief(Trip $t): array
+    {
+        return ['id' => $t->id, 'no' => $t->no, 'destination' => $t->destination, 'status' => $t->stageLabel(), 'status_key' => $t->status,
+            'user' => $t->user?->name, 'depart_on' => $t->depart_on?->format('Y-m-d'), 'return_on' => $t->return_on?->format('Y-m-d'),
+            'days' => $t->days(), 'nights' => (int) $t->nights, 'advance_amount' => (int) $t->advance_amount, 'advance_paid_on' => $t->advance_paid_on?->format('Y-m-d'),
+            'settlement' => $t->report?->no, 'url' => self::tripUrl($t)];
+    }
+
+    private static function findTrip(array $a): Trip
+    {
+        $k = trim((string) ($a['trip'] ?? ''));
+        $t = ctype_digit($k) ? Trip::find((int) $k) : Trip::where('no', strtoupper($k))->first();
+        if (! $t) {
+            throw new RuntimeException("出張「{$k}」はありません。出張番号（TR-2026-0001）か id で。");
+        }
+        return $t;
+    }
+
+    private static function tripUrl(Trip $t): string
+    {
+        return rtrim((string) config('app.url'), '/').'/admin/trips/'.$t->id;
+    }
+
     // ---------------------------------------------------------------- 部品
 
     private static function brief(Report $r): array
     {
         return ['id' => $r->id, 'no' => $r->no, 'title' => $r->title, 'status' => Report::statusLabel($r->status), 'status_key' => $r->status,
             'user' => $r->user?->name, 'department' => $r->department?->name, 'total' => (int) $r->total,
-            'item_count' => $r->items_count ?? $r->items()->count(),
+            'item_count' => $r->items_count ?? $r->items()->count(), 'trip' => $r->trip_id ? $r->trip?->no : null,
             'submitted_at' => $r->submitted_at?->format('Y-m-d H:i'), 'created_at' => $r->created_at?->format('Y-m-d H:i'), 'url' => self::url($r)];
     }
 

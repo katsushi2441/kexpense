@@ -23,7 +23,7 @@ class ListReports extends ListRecords
         return [
             Action::make('journal')->label('仕訳の CSV を出す')->icon('heroicon-o-arrow-down-tray')->color('gray')
                 ->visible(fn () => auth()->user()?->isAccounting())
-                ->modalDescription('経理が確認した申請（経理確認済み・支払い済み）の明細を、弥生会計に取り込める仕訳の CSV にします。')
+                ->modalDescription('経理が確認した申請（経理確認済み・支払い済み）の明細と、出張の仮払い（渡した日が期間に入るもの）を、弥生会計に取り込める仕訳の CSV にします。')
                 ->schema([
                     DatePicker::make('from')->label('経理が確認した日（から）')->default(fn () => now()->startOfMonth()->toDateString())->required(),
                     DatePicker::make('to')->label('経理が確認した日（まで）')->default(fn () => now()->toDateString())->required(),
@@ -35,7 +35,7 @@ class ListReports extends ListRecords
                         Notification::make()->title('出す明細がありません')->body('期間と「まだ出していない申請だけ」を確かめてください。')->warning()->send();
                         return null;
                     }
-                    Notification::make()->title('仕訳の CSV を出しました')->body("申請 {$r['reports']} 件・明細 {$r['rows']} 行・合計 ".number_format($r['total']).'円')->success()->send();
+                    Notification::make()->title('仕訳の CSV を出しました')->body("申請 {$r['reports']} 件・仮払い {$r['advances']} 件・仕訳 {$r['rows']} 行・経費の合計 ".number_format($r['total']).'円')->success()->send();
                     return response()->streamDownload(fn () => print($r['csv']), $r['filename'], ['Content-Type' => 'text/csv; charset=Shift_JIS']);
                 }),
             CreateAction::make()->label('経費を申請する'),
