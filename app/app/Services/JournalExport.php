@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\ExpenseCategory;
 use App\Models\Report;
 use App\Models\Trip;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * 仕訳の CSV（弥生会計の「仕訳日記帳」に取り込める形・25項目・Shift_JIS）を作る（2026-12-10、出張の仮払いは 2026-12-23）。
@@ -33,6 +35,10 @@ class JournalExport
             $tq->whereNull('advance_exported_at');
         }
         $trips = $tq->get();
+        $unset = $reports->flatMap->items->map->category->filter(fn ($c) => $c?->tax_label === ExpenseCategory::TAX_LABEL_UNSET)->pluck('name')->unique();
+        if ($unset->isNotEmpty()) {
+            throw new RuntimeException('費目「'.$unset->implode('」「').'」の税区分に、会計ソフトでの名前がまだ入っていません。設定の「費目」で入れてから、もう一度出してください。');
+        }
         $credit = (string) config('kexpense.credit_account');
         $creditTax = (string) config('kexpense.credit_tax_label');
         $adv = (string) config('kexpense.advance_account');

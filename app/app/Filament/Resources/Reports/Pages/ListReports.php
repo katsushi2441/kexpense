@@ -30,7 +30,12 @@ class ListReports extends ListRecords
                     Toggle::make('only_new')->label('まだ出していない申請だけ')->default(true),
                 ])
                 ->action(function (array $data) {
-                    $r = JournalExport::build((string) $data['from'], (string) $data['to'], (bool) $data['only_new']);
+                    try {
+                        $r = JournalExport::build((string) $data['from'], (string) $data['to'], (bool) $data['only_new']);
+                    } catch (\RuntimeException $e) {
+                        Notification::make()->title('仕訳の CSV を出せません')->body($e->getMessage())->danger()->persistent()->send();
+                        return null;
+                    }
                     if ($r['rows'] === 0) {
                         Notification::make()->title('出す明細がありません')->body('期間と「まだ出していない申請だけ」を確かめてください。')->warning()->send();
                         return null;

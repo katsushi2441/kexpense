@@ -223,6 +223,9 @@ class Tools
             if ($i->receiptIntact() === false) {
                 $findings[] = ['kind' => '確かめてほしい', 'detail' => $row.': 領収書のファイルが、保存したときと変わっています（差し替えか、ファイルが無い）。'];
             }
+            if ($n1 = $i->rateNote()) {
+                $findings[] = ['kind' => '確かめてほしい', 'detail' => $row.': '.$n1.'。'];
+            }
             $same = ReportItem::with(['report.user'])->where('report_id', '!=', $r->id)
                 ->whereDate('used_on', $i->used_on)->where('amount', $i->amount)
                 ->whereHas('report', fn ($w) => $w->where('status', '!=', 'draft'))->limit(5)->get();

@@ -197,7 +197,7 @@ class ReportResource extends Resource
             $rc = $i->receipt_path
                 ? '<a href="'.e(route('receipt', $i)).'" target="_blank" rel="noopener" style="color:#0a9a8f;text-decoration:underline">開く</a>'.($ok === false ? ' <span style="color:#b91c1c;font-weight:700">保存したときと中身が違います</span>' : '')
                 : ($i->category?->need_receipt ? '<span style="color:#b91c1c">なし</span>' : '<span style="color:#6b7280">不要</span>');
-            $h .= '<tr style="border-bottom:1px solid #e5e7eb"><td style="'.$td.';white-space:nowrap">'.$i->used_on?->format('Y-m-d').'</td><td style="'.$td.'">'.e($i->category?->name).'</td><td style="'.$td.'">'.implode('<br>', $what).'</td>'
+            $h .= '<tr style="border-bottom:1px solid #e5e7eb"><td style="'.$td.';white-space:nowrap">'.$i->used_on?->format('Y-m-d').'</td><td style="'.$td.'">'.e($i->category?->name).(($n = $i->rateNote()) ? '<br><span style="color:#b45309;font-size:12.5px">'.e($n).'</span>' : '').'</td><td style="'.$td.'">'.implode('<br>', $what).'</td>'
                 .'<td style="'.$td.';text-align:right;white-space:nowrap">'.number_format($i->amount).'円</td><td style="'.$td.';white-space:nowrap">'.$rc.'</td></tr>';
         }
         $h .= '<tr><td colspan="3" style="'.$td.';text-align:right;font-weight:700">合計</td><td style="'.$td.';text-align:right;font-weight:700;white-space:nowrap">'.number_format($items->sum('amount')).'円</td><td></td></tr>';

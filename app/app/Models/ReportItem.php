@@ -40,6 +40,24 @@ class ReportItem extends Model
         return $r > 0 ? (int) floor($this->amount * $r / (100 + $r)) : 0;
     }
 
+    /** 使った日と、費目の税率が合っていないかもしれないとき、その知らせ（止めない。新聞や経過措置のように 8% のままのものもある） */
+    public function rateNote(): ?string
+    {
+        $d = $this->used_on?->format('Y-m-d');
+        $r = (int) ($this->category?->tax_rate ?? 0);
+        if (! $d) {
+            return null;
+        }
+        $in = $d >= ExpenseCategory::RATE1_FROM && $d <= ExpenseCategory::RATE1_TO;
+        if ($r === 1 && ! $in) {
+            return '使った日が、消費税 1% の期間（2027年4月1日〜2029年3月31日）の外です。領収書の税率を確かめてください';
+        }
+        if ($r === 8 && $in) {
+            return '使った日が 2027年4月以降で、費目の消費税が 8% です。飲食料品なら 1% のことが多いので、領収書の税率を確かめてください';
+        }
+        return null;
+    }
+
     /** 保存したあとで、領収書のファイルが変わっていないか */
     public function receiptIntact(): ?bool
     {
