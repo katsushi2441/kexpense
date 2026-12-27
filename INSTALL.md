@@ -53,7 +53,10 @@ php artisan optimize
 2. このシステムを置いたサーバーから、その URL（例 `http://ocr.example.co.jp:18348`）に届くようにする
 3. `.env` に `KEXPENSE_OCR_URL=http://ocr.example.co.jp:18348` を書き、`php artisan optimize`
 
-書かなければ、読み取りの機能は画面に出ない。領収書の画像は、読み取りのあいだだけ Kurage OCR Work のサーバーに置かれる（2時間で消える）。
+4. Kurage OCR Work にログイン（`KOCR_USERS`）を付けているときは、そこに書いた名前と合言葉を `.env` の `KEXPENSE_OCR_USER`・`KEXPENSE_OCR_PASS` に書く（Basic 認証で送る）。書かないと、OCR Work が 401 を返して読み取れない
+5. このシステムからの読み取りは、全員分がこのサーバー1か所から届く。OCR Work の読み取りの回数の上限（`KOCR_RATE_PER_HOUR`・既定は同じ接続元から1時間30回）に当たるので、社内の人数に合わせて大きくするか 0（上限なし）にする
+
+書かなければ、読み取りの機能は画面に出ない。領収書の画像は Kurage OCR Work のサーバーに置かれ、24時間で消える（読み取りの処理の情報は2時間で消える）。
 
 ## AI からつなぐ（任意）
 

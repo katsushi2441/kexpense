@@ -44,7 +44,7 @@ Laravel 13 ＋ Filament 5（どちらも MIT）で作り、PHP 8.3 と SQLite �
 ## 領収書の読み取りのしくみ
 
 画面 →（画像）→ このシステムの `/ocr` →（画像）→ Kurage OCR Work（`KEXPENSE_OCR_URL`）で PaddleOCR が読む →（文字）→ 画面の規則で日付・合計・支払先・登録番号を拾う。
-PaddleOCR は Python で動くので、PHP のレンタルサーバーには置けない。社内のパソコンかサーバーで Kurage OCR Work（https://github.com/katsushi2441/kocrwork ・MIT）を動かし、その URL を `.env` に書く。書かなければ、読み取りの機能は画面に出ない（ほかは変わらず使える）。
+PaddleOCR は Python で動くので、PHP のレンタルサーバーには置けない。社内のパソコンかサーバーで Kurage OCR Work（https://github.com/katsushi2441/kocrwork ・MIT）を動かし、その URL を `.env` に書く。書かなければ、読み取りの機能は画面に出ない（ほかは変わらず使える）。OCR Work にログイン（`KOCR_USERS`）を付けたときは `KEXPENSE_OCR_USER`・`KEXPENSE_OCR_PASS` に名前と合言葉を書く（Basic 認証で送る・2026-12-27）。全員分が1か所から届くので、OCR Work の `KOCR_RATE_PER_HOUR` を人数に合わせる（INSTALL.md）。
 読んだ文字はこのシステムに保存しない。
 
 ## コマンド

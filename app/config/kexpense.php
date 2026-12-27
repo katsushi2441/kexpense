@@ -19,6 +19,9 @@ return [
     // 領収書の読み取り（OCR）。Kurage OCR Work（kocrwork・OSS の PaddleOCR）の URL。空なら読み取りの機能を出さない
     'ocr_url' => rtrim((string) env('KEXPENSE_OCR_URL', ''), '/'),
     'ocr_engine' => (string) env('KEXPENSE_OCR_ENGINE', 'paddleocr'),
+    // Kurage OCR Work にログイン（KOCR_USERS）を付けたときの名前と合言葉。空なら送らない（2026-12-27）
+    'ocr_user' => (string) env('KEXPENSE_OCR_USER', ''),
+    'ocr_pass' => (string) env('KEXPENSE_OCR_PASS', ''),
 
     // AI の入口（POST /mcp）の合言葉。空なら HTTP の入口は使えない（SSH の入口 php artisan kexpense:mcp-call は使える）
     'mcp_token' => (string) env('KEXPENSE_MCP_TOKEN', ''),
